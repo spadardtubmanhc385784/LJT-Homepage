@@ -53,6 +53,31 @@ jobs:
         run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
         env:
           JEKYLL_ENV: production
+      - name: Inspect rendered personal pages
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Text(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.parts = []
+                  self.skip = 0
+              def handle_starttag(self, tag, attrs):
+                  if tag in ("script", "style"):
+                      self.skip += 1
+              def handle_endtag(self, tag):
+                  if tag in ("script", "style") and self.skip:
+                      self.skip -= 1
+              def handle_data(self, data):
+                  if not self.skip and data.strip():
+                      self.parts.append(data.strip())
+          for page in ["_site/index.html", "_site/publications/index.html", "_site/publication/synlogic.html"]:
+              print("=== " + page + " ===")
+              parser = Text()
+              parser.feed(Path(page).read_text())
+              print(" | ".join(parser.parts))
+          PY
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5.0.0
 
